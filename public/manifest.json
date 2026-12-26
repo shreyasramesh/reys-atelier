@@ -1,0 +1,9 @@
+{
+  "name": "Atelier Shrey",
+  "short_name": "Atelier",
+  "description": "Personal SF weather-aware stylist and Sudoku packing planner",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F2EC",
+  "theme_color": "#F5F2EC"
+}
