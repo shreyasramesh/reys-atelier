@@ -111,12 +111,12 @@ export function TodayView() {
     };
   }, [microIdx]);
 
-  // Base generation anchored on coolest part of day (morning/evening) so you have the full SF layer stack ready,
+  // Base generation anchored on coolest Feels-Like part of day (morning/evening) so your full SF layer stack is ready,
   // then Morning / Midday / Evening smoothly peels & restores layers!
   const anchorWeather = useMemo(() => {
     const m = weather.slots.morning;
     const e = weather.slots.evening;
-    return m.feelsLikeF <= e.feelsLikeF ? m : e;
+    return m.feelsLikeC <= e.feelsLikeC ? m : e;
   }, [weather]);
 
   const rankedLooks: StyledLook[] = useMemo(() => {
@@ -243,10 +243,10 @@ export function TodayView() {
             <div className="flex items-center gap-1.5 text-xs text-[#6B655D]">
               <WeatherIcon code={currentSlotWeather.weatherCode} className="w-4 h-4 text-[#3B2B22]" />
               <span className="font-semibold text-[#1A1816]">
-                {currentSlotWeather.tempF}°
+                Feels {currentSlotWeather.feelsLikeC}°C
               </span>
               <span className="text-[11px]">
-                Feels {currentSlotWeather.feelsLikeF}°
+                ({currentSlotWeather.tempC}°C)
               </span>
               <span className="inline-flex items-center gap-0.5 text-[11px]">
                 <Wind className="w-3 h-3" />
@@ -319,13 +319,15 @@ export function TodayView() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-xs font-semibold leading-none">{s.feelsLikeF}°</div>
+                  <div className="text-xs font-semibold leading-none">
+                    {s.feelsLikeC}°C
+                  </div>
                   <div
                     className={`text-[10px] mt-0.5 ${
                       active ? "text-white/70" : "text-[#6B655D]"
                     }`}
                   >
-                    {s.windMph}mph
+                    Feels · {s.windMph}mph
                   </div>
                 </div>
               </button>

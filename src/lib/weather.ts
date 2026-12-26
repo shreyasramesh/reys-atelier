@@ -31,8 +31,8 @@ function buildSlot(
   slot: TimeSlot,
   label: string,
   hourLabel: string,
-  tempF: number,
-  feelsLikeF: number,
+  tempC: number,
+  feelsLikeC: number,
   windMph: number,
   precipProb: number,
   weatherCode: number
@@ -41,8 +41,8 @@ function buildSlot(
     slot,
     label,
     hourLabel,
-    tempF: Math.round(tempF),
-    feelsLikeF: Math.round(feelsLikeF),
+    tempC: Math.round(tempC),
+    feelsLikeC: Math.round(feelsLikeC),
     windMph: Math.round(windMph),
     precipProb: Math.round(precipProb),
     weatherCode,
@@ -56,19 +56,19 @@ export const FALLBACK_SF_WEATHER: DayWeather = {
   locationName: "San Francisco",
   latitude: 37.7749,
   longitude: -122.4194,
-  currentTempF: 57,
-  currentFeelsLikeF: 54,
+  currentTempC: 14,
+  currentFeelsLikeC: 12,
   currentWindMph: 14,
   currentPrecipProb: 15,
   currentCode: 2,
   currentCondition: "Partly Cloudy",
-  highF: 62,
-  lowF: 49,
+  highC: 17,
+  lowC: 9,
   uvMax: 4,
   slots: {
-    morning: buildSlot("morning", "Morning", "8 AM", 51, 48, 11, 20, 45),
-    midday: buildSlot("midday", "Midday", "1 PM", 62, 60, 14, 10, 1),
-    evening: buildSlot("evening", "Evening", "7 PM", 53, 49, 16, 15, 2),
+    morning: buildSlot("morning", "Morning", "8 AM", 10, 8, 11, 20, 45),
+    midday: buildSlot("midday", "Midday", "1 PM", 17, 16, 14, 10, 1),
+    evening: buildSlot("evening", "Evening", "7 PM", 12, 9, 16, 15, 2),
   },
   fetchedAt: new Date().toISOString(),
 };
@@ -86,7 +86,7 @@ export async function fetchDayWeather(
     hourly:
       "temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m",
     daily: "temperature_2m_max,temperature_2m_min,uv_index_max",
-    temperature_unit: "fahrenheit",
+    temperature_unit: "celsius",
     wind_speed_unit: "mph",
     timezone: "auto",
     forecast_days: "2",
@@ -100,8 +100,8 @@ export async function fetchDayWeather(
   const pickHour = (targetHour: number) => {
     const idx = Math.min(targetHour, hourly.temperature_2m.length - 1);
     return {
-      temp: hourly.temperature_2m[idx] ?? 57,
-      feels: hourly.apparent_temperature[idx] ?? 55,
+      temp: hourly.temperature_2m[idx] ?? 14,
+      feels: hourly.apparent_temperature[idx] ?? 12,
       wind: hourly.wind_speed_10m[idx] ?? 10,
       precip: hourly.precipitation_probability[idx] ?? 0,
       code: hourly.weather_code[idx] ?? 2,
@@ -122,14 +122,14 @@ export async function fetchDayWeather(
     locationName,
     latitude: lat,
     longitude: lon,
-    currentTempF: Math.round(curTemp),
-    currentFeelsLikeF: Math.round(curFeels),
+    currentTempC: Math.round(curTemp),
+    currentFeelsLikeC: Math.round(curFeels),
     currentWindMph: Math.round(curWind),
     currentPrecipProb: Math.round(curPrecip),
     currentCode: curCode,
     currentCondition: describeWeatherCode(curCode),
-    highF: Math.round(data.daily?.temperature_2m_max?.[0] ?? Math.max(m.temp, d.temp, e.temp)),
-    lowF: Math.round(data.daily?.temperature_2m_min?.[0] ?? Math.min(m.temp, d.temp, e.temp)),
+    highC: Math.round(data.daily?.temperature_2m_max?.[0] ?? Math.max(m.temp, d.temp, e.temp)),
+    lowC: Math.round(data.daily?.temperature_2m_min?.[0] ?? Math.min(m.temp, d.temp, e.temp)),
     uvMax: Math.round(data.daily?.uv_index_max?.[0] ?? 4),
     slots: {
       morning: buildSlot("morning", "Morning", "8 AM", m.temp, m.feels, m.wind, m.precip, m.code),
@@ -178,7 +178,7 @@ export async function fetchTripForecast(
     longitude: String(city.longitude),
     daily:
       "temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,wind_speed_10m_max",
-    temperature_unit: "fahrenheit",
+    temperature_unit: "celsius",
     wind_speed_unit: "mph",
     timezone: "auto",
     forecast_days: String(clampedDays),
@@ -189,24 +189,27 @@ export async function fetchTripForecast(
   const data = await res.json();
   const d = data.daily;
 
-  const highs: number[] = d.temperature_2m_max ?? [65];
-  const lows: number[] = d.temperature_2m_min ?? [50];
+  const highs: number[] = d.temperature_2m_max ?? [18];
+  const lows: number[] = d.temperature_2m_min ?? [10];
   const feelsHighs: number[] = d.apparent_temperature_max ?? highs;
   const feelsLows: number[] = d.apparent_temperature_min ?? lows;
   const precips: number[] = d.precipitation_probability_max ?? [10];
   const winds: number[] = d.wind_speed_10m_max ?? [10];
 
   const avg = (arr: number[]) => arr.reduce((a, b) => a + b, 0) / Math.max(1, arr.length);
-  const avgHighF = Math.round(avg(highs));
-  const avgLowF = Math.round(avg(lows));
-  const minFeelsLikeF = Math.round(Math.min(...feelsLows));
-  const maxFeelsLikeF = Math.round(Math.max(...feelsHighs));
+  const avgHighC = Math.round(avg(highs));
+  const avgLowC = Math.round(avg(lows));
+  const avgFeelsHighC = Math.round(avg(feelsHighs));
+  const avgFeelsLowC = Math.round(avg(feelsLows));
+  const minFeelsLikeC = Math.round(Math.min(...feelsLows));
+  const maxFeelsLikeC = Math.round(Math.max(...feelsHighs));
   const rainDays = precips.filter((p) => p >= 40).length;
   const maxWindMph = Math.round(Math.max(...winds));
 
-  const meanTemp = (avgHighF + avgLowF) / 2;
+  // Decide travel layering climate strictly from Feels-Like °C
+  const meanFeelsC = (avgFeelsHighC + avgFeelsLowC) / 2;
   const climateTag: TripForecast["climateTag"] =
-    meanTemp <= 53 ? "cold" : meanTemp >= 71 ? "warm" : "mild_layered";
+    meanFeelsC <= 11 ? "cold" : meanFeelsC >= 22 ? "warm" : "mild_layered";
 
   return {
     city: city.name,
@@ -214,10 +217,12 @@ export async function fetchTripForecast(
     latitude: city.latitude,
     longitude: city.longitude,
     days: clampedDays,
-    avgHighF,
-    avgLowF,
-    minFeelsLikeF,
-    maxFeelsLikeF,
+    avgHighC,
+    avgLowC,
+    avgFeelsHighC,
+    avgFeelsLowC,
+    minFeelsLikeC,
+    maxFeelsLikeC,
     rainDays,
     maxWindMph,
     climateTag,

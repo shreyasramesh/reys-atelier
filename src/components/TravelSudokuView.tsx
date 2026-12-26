@@ -46,10 +46,12 @@ const FALLBACK_TRIP: TripForecast = {
   latitude: 35.6762,
   longitude: 139.6503,
   days: 5,
-  avgHighF: 56,
-  avgLowF: 43,
-  minFeelsLikeF: 40,
-  maxFeelsLikeF: 57,
+  avgHighC: 13,
+  avgLowC: 6,
+  avgFeelsHighC: 12,
+  avgFeelsLowC: 4,
+  minFeelsLikeC: 3,
+  maxFeelsLikeC: 14,
   rainDays: 1,
   maxWindMph: 14,
   climateTag: "mild_layered",
@@ -295,10 +297,10 @@ export function TravelSudokuView() {
               ))}
             </div>
 
-            <div className="flex items-center gap-1.5 text-xs text-[#1A1816] font-medium bg-[#FAF8F4] border border-black/[0.06] rounded-full px-2.5 py-1">
+            <div className="flex items-center gap-1.5 text-xs text-[#1A1816] font-medium bg-[#FAF8F4] border border-black/[0.06] rounded-full px-2.5 py-1 whitespace-nowrap">
               <Compass className="w-3.5 h-3.5 text-[#8C6239]" />
               <span>
-                {forecast.avgLowF}°–{forecast.avgHighF}°F
+                Feels {forecast.avgFeelsLowC}°–{forecast.avgFeelsHighC}°C
               </span>
               {forecast.rainDays > 0 && (
                 <span className="inline-flex items-center gap-0.5 text-[11px] text-[#23468C]">

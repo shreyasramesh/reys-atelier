@@ -42,18 +42,18 @@ export function colorPairScore(a: ColorGroup, b: ColorGroup): number {
 }
 
 export function getEffectiveTemp(weather: WeatherSlotData, bias: ComfortBias): number {
-  // bias: -1 runs cold (dress warmer -> lower effective temp), +1 runs warm (dress lighter -> higher effective temp)
-  const windPenalty = weather.windMph >= 16 ? 4 : weather.windMph >= 11 ? 2 : 0;
-  const rainPenalty = weather.isRainy ? 2 : 0;
-  return weather.feelsLikeF + bias * 5 - windPenalty - rainPenalty;
+  // Uses Open-Meteo "Feels Like" (apparent_temperature in °C), which already factors in wind chill & humidity,
+  // shifted ±3°C by personal comfort preference (Run Cold / Neutral / Run Warm).
+  const rainPenalty = weather.isRainy ? 1 : 0;
+  return weather.feelsLikeC + bias * 3 - rainPenalty;
 }
 
 export type LayerTier = "cold_3layer" | "sf_3layer" | "mild_2layer" | "warm_1layer";
 
-export function getLayerTier(effectiveTemp: number): LayerTier {
-  if (effectiveTemp <= 50) return "cold_3layer";
-  if (effectiveTemp <= 60) return "sf_3layer";
-  if (effectiveTemp <= 69) return "mild_2layer";
+export function getLayerTier(effectiveTempC: number): LayerTier {
+  if (effectiveTempC <= 10) return "cold_3layer";
+  if (effectiveTempC <= 16) return "sf_3layer";
+  if (effectiveTempC <= 21) return "mild_2layer";
   return "warm_1layer";
 }
 
@@ -111,11 +111,11 @@ function chooseHeadwear(
 
 function chooseScarf(
   outer: WardrobeItem | null,
-  effectiveTemp: number,
+  effectiveTempC: number,
   vibe: Vibe
 ): WardrobeItem | null {
-  if (effectiveTemp > 47 || !outer) return null;
-  if (vibe === "sf_casual" && effectiveTemp > 44) return null;
+  if (effectiveTempC > 8 || !outer) return null;
+  if (vibe === "sf_casual" && effectiveTempC > 6) return null;
   const muffler = WARDROBE_BY_ID["cl_1qd0mwzaxe"];
   if (!muffler) return null;
   if (isPatterned(outer)) return null;
@@ -204,8 +204,8 @@ function buildStylistNote(
   const weatherCue = weather.isRainy
     ? `Rain-ready footwear (${weather.precipProb}% precip).`
     : weather.isWindy
-      ? `Built for ${weather.windMph} mph SF breeze.`
-      : `Tuned for ${weather.feelsLikeF}°F feels-like.`;
+      ? `Built for ${weather.feelsLikeC}°C feels-like & ${weather.windMph} mph SF breeze.`
+      : `Layered for ${weather.feelsLikeC}°C feels-like.`;
 
   const sandwich =
     slots.outer && slots.outer.colorGroup === slots.shoe.colorGroup
@@ -400,8 +400,8 @@ function hydrateSeed(
   let shoe = WARDROBE_BY_ID[seed.shoeId];
   if (!bottom || !shoe) return null;
 
-  // Rain/cold footwear safety override
-  if ((weather.isRainy || effectiveTemp < 65) && !shoe.rainFriendly && shoe.warmth === 0) {
+  // Rain/cold footwear safety override (Feels-Like °C)
+  if ((weather.isRainy || effectiveTemp < 19) && !shoe.rainFriendly && shoe.warmth === 0) {
     shoe = WARDROBE_BY_ID["cl_1w5x49g5rd"] ?? WARDROBE_BY_ID["cl_8e6mr6gpp9"] ?? shoe;
   } else if (weather.isRainy && !shoe.rainFriendly) {
     shoe =
@@ -500,8 +500,8 @@ export function generateDailyLooks(params: {
   const allBottoms = WARDROBE.filter((i) => {
     if (i.role !== "bottom") return false;
     if (pantFoundation !== "all" && i.pantFoundation !== pantFoundation) return false;
-    if (effectiveTemp <= 54 && i.warmth <= 1) return false; // no linen in SF winter
-    if (effectiveTemp >= 74 && i.warmth >= 4) return false; // no wool herringbone in heat
+    if (effectiveTemp <= 12 && i.warmth <= 1) return false; // no linen when feels-like <= 12°C
+    if (effectiveTemp >= 23 && i.warmth >= 4) return false; // no wool herringbone when feels-like >= 23°C
     return i.formality >= minForm - 1 && i.formality <= maxForm + 1;
   });
 
@@ -524,9 +524,9 @@ export function generateDailyLooks(params: {
 
   const allShoes = WARDROBE.filter((i) => {
     if (i.role !== "shoe") return false;
-    if (effectiveTemp < 66 && i.warmth === 0) return false; // no sandals below 66F
+    if (effectiveTemp < 19 && i.warmth === 0) return false; // no sandals below 19°C feels-like
     if (weather.isRainy && !i.rainFriendly) return false;
-    if (effectiveTemp <= 52 && i.warmth < 2) return false;
+    if (effectiveTemp <= 11 && i.warmth < 2) return false;
     return i.formality >= minForm - 1 && i.formality <= maxForm + 1;
   });
 
@@ -756,34 +756,34 @@ export function adaptLookForTimeSlot(
   const slots: OutfitSlots = { ...baseLook.slots };
   const peeledItems: WardrobeItem[] = [];
 
-  // Peel scarf above 48F
-  if (slots.scarf && eff > 48) {
+  // Peel scarf above 9°C feels-like
+  if (slots.scarf && eff > 9) {
     peeledItems.push(slots.scarf);
     slots.scarf = null;
   }
 
-  // Peel outer coat/jacket at warm midday if we still have a mid or base underneath
+  // Peel outer coat/jacket at warm midday (Feels-Like °C) if we still have a mid or base underneath
   if (slots.outer && (slots.mid || slots.base)) {
-    const outerDropThreshold = slots.outer.warmth >= 4 ? 61 : 67;
-    if (eff >= outerDropThreshold) {
+    const outerDropThresholdC = slots.outer.warmth >= 4 ? 16 : 19;
+    if (eff >= outerDropThresholdC) {
       peeledItems.push(slots.outer);
       slots.outer = null;
     }
   }
 
-  // If very warm (>73F) and both base + mid exist, peel open overshirt/sweater too
-  if (slots.mid && slots.base && eff >= 73) {
+  // If warm (>= 23°C feels-like) and both base + mid exist, peel open overshirt/sweater too
+  if (slots.mid && slots.base && eff >= 23) {
     peeledItems.push(slots.mid);
     slots.mid = null;
   }
 
   let microclimateHint = "";
   if (peeledItems.length > 0) {
-    microclimateHint = `${slotWeather.label} (${slotWeather.feelsLikeF}°F) — peel off ${peeledItems.map((p) => p.name.split(" ").slice(-2).join(" ")).join(" & ")}`;
+    microclimateHint = `${slotWeather.label} (Feels ${slotWeather.feelsLikeC}°C) — peel off ${peeledItems.map((p) => p.name.split(" ").slice(-2).join(" ")).join(" & ")}`;
   } else if (slots.outer && slotWeather.isWindy) {
-    microclimateHint = `${slotWeather.label} (${slotWeather.feelsLikeF}°F, ${slotWeather.windMph} mph wind) — keep outer layer on`;
+    microclimateHint = `${slotWeather.label} (Feels ${slotWeather.feelsLikeC}°C, ${slotWeather.windMph} mph wind) — keep outer layer on`;
   } else {
-    microclimateHint = `${slotWeather.label} (${slotWeather.feelsLikeF}°F, ${slotWeather.condition}) — full stack active`;
+    microclimateHint = `${slotWeather.label} (Feels ${slotWeather.feelsLikeC}°C, ${slotWeather.condition}) — full stack active`;
   }
 
   return { slots, peeledItems, microclimateHint };
